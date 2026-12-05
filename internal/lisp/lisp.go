@@ -3,6 +3,8 @@ package lisp
 import (
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -66,12 +68,17 @@ type Closure struct {
 func (Closure) String() string { return "<lambda>" }
 
 type Env struct {
-	parent *Env
-	vars   map[string]Value
+	parent  *Env
+	vars    map[string]Value
+	recipes map[string][]Value
 }
 
 func newEnv(parent *Env) *Env {
-	return &Env{parent: parent, vars: make(map[string]Value)}
+	recipes := map[string][]Value{}
+	if parent != nil {
+		recipes = parent.recipes
+	}
+	return &Env{parent: parent, vars: make(map[string]Value), recipes: recipes}
 }
 
 func (e *Env) define(name string, v Value) { e.vars[name] = v }
@@ -310,6 +317,38 @@ func lambdaFrom(params Value, body []Value, env *Env, name string) (Closure, err
 	return Closure{params: names, body: body, env: env}, nil
 }
 
+func recipeName(v Value) (string, error) {
+	switch value := v.(type) {
+	case Symbol:
+		return string(value), nil
+	case Str:
+		return string(value), nil
+	default:
+		return "", fmt.Errorf("recipe name must be a symbol or string, got %s", v.String())
+	}
+}
+
+func loadRecipe(path string) ([]Value, error) {
+	if filepath.Ext(path) == "" {
+		path += ".il"
+	}
+	data, err := os.ReadFile(path)
+	if err != nil && os.IsNotExist(err) && !strings.ContainsAny(path, "/\\") {
+		alt := filepath.Join("recipes", path)
+		if altData, altErr := os.ReadFile(alt); altErr == nil {
+			data, err = altData, nil
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load!: %w", err)
+	}
+	forms, err := parseAll(string(data))
+	if err != nil {
+		return nil, fmt.Errorf("load! %q: %w", path, err)
+	}
+	return forms, nil
+}
+
 func evalSpecial(name string, args []Value, env *Env) (Value, bool, error) {
 	switch name {
 	case "quote":
@@ -475,6 +514,42 @@ func evalSpecial(name string, args []Value, env *Env) (Value, bool, error) {
 			}
 		}
 		return nilValue, true, nil
+	case "load!":
+		if len(args) != 2 {
+			return nil, true, fmt.Errorf("load! expects a path and a recipe name")
+		}
+		pathValue, err := eval(args[0], env)
+		if err != nil {
+			return nil, true, err
+		}
+		path, err := toString("load!", pathValue)
+		if err != nil {
+			return nil, true, err
+		}
+		recipe, err := recipeName(args[1])
+		if err != nil {
+			return nil, true, err
+		}
+		body, err := loadRecipe(path)
+		if err != nil {
+			return nil, true, err
+		}
+		env.recipes[recipe] = body
+		return Str(recipe), true, nil
+	case "run!":
+		if len(args) != 1 {
+			return nil, true, fmt.Errorf("run! expects a recipe name")
+		}
+		recipe, err := recipeName(args[0])
+		if err != nil {
+			return nil, true, err
+		}
+		body, ok := env.recipes[recipe]
+		if !ok {
+			return nil, true, fmt.Errorf("run!: no recipe named %q", recipe)
+		}
+		v, err := evalBody(body, env)
+		return v, true, err
 	}
 	return nil, false, nil
 }

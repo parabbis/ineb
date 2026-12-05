@@ -2,6 +2,9 @@ package lisp
 
 import (
 	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -209,6 +212,85 @@ func TestLispPinyinBuiltin(t *testing.T) {
 	}
 	if got := lispEval(t, env, `(pinyin "dot")`); got != `。` {
 		t.Errorf("pinyin = %q, want 。", got)
+	}
+}
+
+func evalLineError(env *Env, src string) error {
+	exprs, err := parseAll(src)
+	if err != nil {
+		return err
+	}
+	for _, expr := range exprs {
+		if _, err := eval(expr, env); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func TestLoadAndRunRecipe(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "greet.il")
+	src := `(append-buffer! "你好") (append-buffer! "！")`
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, buf, _ := newTestLisp()
+
+	load := fmt.Sprintf(`(load! %q greet)`, path)
+	if got := lispEval(t, env, load); got != "greet" {
+		t.Errorf("load! = %q, want greet", got)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("load! executed the recipe: buffer = %q", buf.String())
+	}
+	if got := lispEval(t, env, `(run! greet)`); got != "你好！" {
+		t.Errorf("first run! = %q, want 你好！", got)
+	}
+	if got := lispEval(t, env, `(run! "greet")`); got != "你好！你好！" {
+		t.Errorf("second run! = %q, want 你好！你好！", got)
+	}
+	if got := buf.String(); got != "你好！你好！" {
+		t.Errorf("buffer = %q, want 你好！你好！", got)
+	}
+}
+
+func TestRunRecipeInsideFunction(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "greet.il")
+	if err := os.WriteFile(path, []byte(`(append-buffer! "你好")`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, _, _ := newTestLisp()
+	lispEval(t, env, fmt.Sprintf(`(load! %q greet)`, path))
+	lispEval(t, env, `(define (call-greet) (run! greet))`)
+	if got := lispEval(t, env, `(call-greet)`); got != "你好" {
+		t.Errorf("call-greet = %q, want 你好", got)
+	}
+}
+
+func TestLoadRecipeDefaultsToIlExtension(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mark.il")
+	if err := os.WriteFile(path, []byte(`(append-buffer! "。")`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, _, _ := newTestLisp()
+	withoutExt := strings.TrimSuffix(path, ".il")
+	lispEval(t, env, fmt.Sprintf(`(load! %q mark)`, withoutExt))
+	if got := lispEval(t, env, `(run! mark)`); got != "。" {
+		t.Errorf("run! = %q, want 。", got)
+	}
+}
+
+func TestRecipeErrors(t *testing.T) {
+	env, _, _ := newTestLisp()
+	for _, src := range []string{
+		`(load! "/no/such/recipe.il" missing)`,
+		`(run! unknown)`,
+		`(run! 1)`,
+		`(load! "x.il")`,
+	} {
+		if err := evalLineError(env, src); err == nil {
+			t.Errorf("eval(%q) unexpectedly succeeded", src)
+		}
 	}
 }
 

@@ -125,8 +125,9 @@ Commands:
 
 A small Lisp is available for textual algorithms. It shares the sentence buffer
 with the pinyin side, so you can build text by picking hanzi and then transform
-it programmatically. See `docs/LISP.md` for the full language reference and
-recipes.
+it programmatically. Recipes saved as `.il` files can be loaded with
+`(load! "path.il" name)` and replayed with `(run! name)`. See `docs/LISP.md`
+for the full language reference and recipe examples.
 
 Evaluate a single expression inline, or open the Lisp editor with a bare `:lisp`
 (one expression per line, `.` to return):
@@ -188,6 +189,7 @@ internal/punctuation/ marks, aliases and the punctuation picker
 internal/lisp/       embedded interpreter and built-ins
 internal/term/       terminal line reader with history (Linux) and fallback
 docs/LISP.md         full Lisp reference
+recipes/             example .il recipe files
 ```
 
 Dictionaries are embedded in Go source, so the binary has no runtime downloads

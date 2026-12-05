@@ -72,6 +72,8 @@ the main prompt. See the "Line editing" section of `README.md`.
 | `(begin expr...)` | evaluate in order and return the last value |
 | `(and expr...)` | short-circuit; return the first false value or the last value |
 | `(or expr...)` | short-circuit; return the first truthy value or nil |
+| `(load! path name)` | parse a `.il` file and store its forms under `name` without running them; returns `name` |
+| `(run! name)` | evaluate a stored recipe's forms in order and return the last value |
 
 `let` is parallel: binding expressions cannot see each other. Use nested
 `let`s or `set!` when a binding depends on an earlier one.
@@ -232,6 +234,62 @@ lisp> (join (string->list "abc") "-")
 a-b-c
 lisp> .
 ```
+
+## Recipe files (`.il`)
+
+A recipe is a plain text file of Lisp expressions — one or more forms, with no
+wrapper. Create one anywhere and load it with `load!`, giving it a name to run
+later:
+
+```
+ineb> :lisp (load! "recipes/greet.il" greet)
+greet
+ineb> :lisp (run! greet)
+你好。
+```
+
+`load!` only parses and stores the forms; `run!` evaluates them in the current
+environment each time it is called, so running a recipe twice applies its
+effects twice:
+
+```
+ineb> :lisp (run! greet)
+你好。你好。
+```
+
+The recipe name can be a bare symbol (`greet`) or a string (`"greet"`). Both
+`load!` and `run!` accept either form:
+
+```
+ineb> :lisp (load! "recipes/greet.il" "greet")
+greet
+ineb> :lisp (run! "greet")
+你好。
+```
+
+Path handling:
+
+- Paths are relative to the current working directory; absolute paths work too.
+- A path without an extension gets `.il` appended, so `(load! "greet" greet)`
+  tries `greet.il`.
+- A bare filename that is not found is also looked up under `recipes/`, so a
+  file at `recipes/greet.il` can be loaded with just `(load! "greet" greet)`.
+
+Loaded recipes live only for the current REPL session. They are shared by the
+`ineb>` and `lisp>` prompts and by nested scopes, so a function can call one:
+
+```
+ineb> :lisp
+lisp> (define (again) (run! greet))
+<lambda>
+lisp> (again)
+你好。你好。你好。
+lisp> .
+```
+
+A missing file, a parse error, an unknown recipe name, or wrong argument counts
+are reported as `lisp error: ...` and leave earlier recipes untouched. The
+sample at `recipes/greet.il` shows the file format.
 
 ## Errors and exit status
 
