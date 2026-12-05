@@ -1,0 +1,6 @@
+Candidate data derived from CC-CEDICT (CC BY-SA 4.0) and the
+zh_cn frequency list from hermitdave/FrequencyWords (CC BY-SA 4.0),
+via https://github.com/wasi-master/wmkeyboard-data (cjk/pinyin_v2.tsv).
+Each entry keeps the five most frequent single hanzi for a reading.
+Compound ranking uses the most frequent 2-, 3-, and 4-character words from
+the same table.
