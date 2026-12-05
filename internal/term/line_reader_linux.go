@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package term
 
 import (
 	"fmt"
@@ -30,7 +30,7 @@ const (
 	inputCSI
 )
 
-type terminalLineReader struct {
+type terminalReader struct {
 	file      *os.File
 	out       io.Writer
 	oldTerm   syscall.Termios
@@ -45,8 +45,8 @@ type terminalLineReader struct {
 	escBuf    []rune
 }
 
-func openTerminalLineReader(f *os.File, out io.Writer) lineReader {
-	r := &terminalLineReader{file: f, out: out}
+func openTerminalReader(f *os.File, out io.Writer) Reader {
+	r := &terminalReader{file: f, out: out}
 	var t syscall.Termios
 	if ioctl(int(f.Fd()), syscall.TCGETS, unsafe.Pointer(&t)) != nil {
 		return r
@@ -70,7 +70,7 @@ func rawTermios(t syscall.Termios) syscall.Termios {
 	return t
 }
 
-func (r *terminalLineReader) Close() error {
+func (r *terminalReader) Close() error {
 	if !r.raw {
 		return nil
 	}
@@ -78,12 +78,12 @@ func (r *terminalLineReader) Close() error {
 	return ioctl(int(r.file.Fd()), syscall.TCSETS, unsafe.Pointer(&r.oldTerm))
 }
 
-func (r *terminalLineReader) render() {
+func (r *terminalReader) render() {
 	fmt.Fprintf(r.out, "\r\033[2K%s%s\r\033[%dC", r.prompt, string(r.line),
 		utf8.RuneCountInString(r.prompt)+r.cursor)
 }
 
-func (r *terminalLineReader) beginLine(prompt string) {
+func (r *terminalReader) beginLine(prompt string) {
 	r.prompt = prompt
 	r.line = nil
 	r.cursor = 0
@@ -94,15 +94,15 @@ func (r *terminalLineReader) beginLine(prompt string) {
 	r.render()
 }
 
-func (r *terminalLineReader) ReadLine(prompt string) (string, error) {
+func (r *terminalReader) ReadLine(prompt string) (string, error) {
 	return r.readLine(prompt, true)
 }
 
-func (r *terminalLineReader) ReadLineNoHistory(prompt string) (string, error) {
+func (r *terminalReader) ReadLineNoHistory(prompt string) (string, error) {
 	return r.readLine(prompt, false)
 }
 
-func (r *terminalLineReader) readLine(prompt string, record bool) (string, error) {
+func (r *terminalReader) readLine(prompt string, record bool) (string, error) {
 	r.beginLine(prompt)
 	var pending []byte
 	for {
@@ -137,12 +137,12 @@ func (r *terminalLineReader) readLine(prompt string, record bool) (string, error
 	}
 }
 
-func (r *terminalLineReader) setLine(s string) {
+func (r *terminalReader) setLine(s string) {
 	r.line = []rune(s)
 	r.cursor = len(r.line)
 }
 
-func (r *terminalLineReader) historyPrev() {
+func (r *terminalReader) historyPrev() {
 	if len(r.history) == 0 {
 		return
 	}
@@ -155,7 +155,7 @@ func (r *terminalLineReader) historyPrev() {
 	r.setLine(r.history[r.histIndex])
 }
 
-func (r *terminalLineReader) historyNext() {
+func (r *terminalReader) historyNext() {
 	if r.histIndex >= len(r.history) {
 		return
 	}
@@ -167,7 +167,7 @@ func (r *terminalLineReader) historyNext() {
 	}
 }
 
-func (r *terminalLineReader) handleSequence(seq string) {
+func (r *terminalReader) handleSequence(seq string) {
 	switch seq {
 	case "A":
 		r.historyPrev()
@@ -192,7 +192,7 @@ func (r *terminalLineReader) handleSequence(seq string) {
 	}
 }
 
-func (r *terminalLineReader) handleInput(ch rune) (string, bool, error) {
+func (r *terminalReader) handleInput(ch rune) (string, bool, error) {
 	switch r.inputMode {
 	case inputEscape:
 		if ch == '[' || ch == 'O' {
@@ -229,7 +229,7 @@ func (r *terminalLineReader) handleInput(ch rune) (string, bool, error) {
 			r.cursor--
 		}
 	case 0x03:
-		return "", false, errInterrupt
+		return "", false, ErrInterrupt
 	case 0x04:
 		if len(r.line) == 0 {
 			return "", false, io.EOF
@@ -257,4 +257,4 @@ func (r *terminalLineReader) handleInput(ch rune) (string, bool, error) {
 	return "", false, nil
 }
 
-func (r *terminalLineReader) currentLine() string { return string(r.line) }
+func (r *terminalReader) currentLine() string { return string(r.line) }

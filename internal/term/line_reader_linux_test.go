@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package term
 
 import (
 	"bytes"
@@ -11,12 +11,12 @@ import (
 	"testing"
 )
 
-func newTestTermReader() (*terminalLineReader, *bytes.Buffer) {
+func newTestTermReader() (*terminalReader, *bytes.Buffer) {
 	out := &bytes.Buffer{}
-	return &terminalLineReader{out: out}, out
+	return &terminalReader{out: out}, out
 }
 
-func feedInput(r *terminalLineReader, input string) (string, bool, error) {
+func feedInput(r *terminalReader, input string) (string, bool, error) {
 	var submitted string
 	var done bool
 	for _, ch := range input {
@@ -105,8 +105,8 @@ func TestTerminalEditing(t *testing.T) {
 	if got := r.currentLine(); got != "" {
 		t.Errorf("after clear = %q, want empty", got)
 	}
-	if _, _, err := feedInput(r, "\x03"); err != errInterrupt {
-		t.Errorf("Ctrl+C = %v, want errInterrupt", err)
+	if _, _, err := feedInput(r, "\x03"); err != ErrInterrupt {
+		t.Errorf("Ctrl+C = %v, want ErrInterrupt", err)
 	}
 	if _, _, err := feedInput(r, "\x04"); err != io.EOF {
 		t.Errorf("Ctrl+D on empty = %v, want io.EOF", err)
@@ -132,7 +132,7 @@ func TestTerminalReadLineFromPipe(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := &bytes.Buffer{}
-	r := &terminalLineReader{file: pr, out: out}
+	r := &terminalReader{file: pr, out: out}
 	if _, err := pw.Write([]byte("你好\r\x1b[A\r")); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package main
+package lisp
 
 import (
 	"bytes"
@@ -6,10 +6,20 @@ import (
 	"testing"
 )
 
+func stubPinyin(s string) (string, bool) {
+	switch strings.TrimSpace(s) {
+	case "ni hao":
+		return "你好", true
+	case "dot":
+		return "。", true
+	}
+	return "", false
+}
+
 func newTestLisp() (*Env, *strings.Builder, *bytes.Buffer) {
 	buf := &strings.Builder{}
 	out := &bytes.Buffer{}
-	return newLispEnv(buf, out), buf, out
+	return NewEnv(buf, out, stubPinyin), buf, out
 }
 
 func lispEval(t *testing.T, env *Env, src string) string {
@@ -211,20 +221,6 @@ func TestLispErrors(t *testing.T) {
 		}
 		if _, err := eval(exprs[0], env); err == nil {
 			t.Errorf("eval(%q) unexpectedly succeeded", src)
-		}
-	}
-}
-
-func TestRunLispIntegration(t *testing.T) {
-	in := strings.NewReader(":lisp (+ 1 2)\n:lisp (append-buffer! \"你好\")\n:lisp\n(buffer)\n.\n:o\n:q\n")
-	var out bytes.Buffer
-	if err := run(in, &out); err != nil {
-		t.Fatal(err)
-	}
-	got := out.String()
-	for _, want := range []string{"ineb> 3", "ineb> 你好", "lisp> enter expressions", "lisp> 你好"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("output missing %q:\n%s", want, got)
 		}
 	}
 }

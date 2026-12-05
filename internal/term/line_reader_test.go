@@ -1,4 +1,4 @@
-package main
+package term
 
 import (
 	"bufio"
@@ -10,7 +10,7 @@ import (
 
 func TestScannerLineReader(t *testing.T) {
 	out := &bytes.Buffer{}
-	r := &scannerLineReader{scanner: bufio.NewScanner(strings.NewReader("ni3\n1\n")), out: out}
+	r := &scannerReader{scanner: bufio.NewScanner(strings.NewReader("ni3\n1\n")), out: out}
 	line, err := r.ReadLine("ineb> ")
 	if err != nil || line != "ni3" {
 		t.Fatalf("ReadLine = %q, %v; want ni3", line, err)

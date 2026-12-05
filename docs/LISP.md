@@ -4,7 +4,7 @@
 in the REPL and shares the sentence buffer with pinyin input, so you can type
 hanzi normally and then inspect or transform the result with Lisp.
 
-See `README.md` for the general REPL tour.
+See `../README.md` for the general REPL tour.
 
 ## Entering and leaving
 
@@ -245,7 +245,8 @@ prompt.
 
 ## Implementation
 
-The interpreter lives in `lisp.go`: `tokenize`/`parseAll` read expressions,
-`eval`/`evalSpecial`/`apply` implement evaluation, and `newLispEnv` registers the
-built-ins with closures over the sentence buffer and the REPL output. There are
-no external dependencies; tests are in `lisp_test.go`.
+The interpreter lives in `internal/lisp/lisp.go`: `tokenize`/`parseAll` read
+expressions, `eval`/`evalSpecial`/`apply` implement evaluation, and `NewEnv`
+registers the built-ins with closures over the sentence buffer, the REPL output
+and a pinyin lookup supplied by `internal/repl`. There are no external
+dependencies; tests are in `internal/lisp/lisp_test.go`.

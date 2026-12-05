@@ -8,13 +8,13 @@ on the built sentence.
 ## Run
 
 ```sh
-go run .
+go run ./cmd/ineb
 ```
 
 Or build a binary:
 
 ```sh
-go build -o ineb .
+go build -o ineb ./cmd/ineb
 ./ineb
 ```
 
@@ -24,11 +24,11 @@ Pass pinyin as arguments to print the best match directly, without entering the
 REPL:
 
 ```sh
-go run . "ni"
+go run ./cmd/ineb "ni"
 你
-go run . "ni hao"
+go run ./cmd/ineb "ni hao"
 你好
-go run . "zhong" "guo"
+go run ./cmd/ineb "zhong" "guo"
 中国
 ```
 
@@ -105,7 +105,7 @@ Punctuation can be added to the buffer in three ways:
    goes through the normal pick flow. This also works without the REPL:
 
    ```sh
-   go run . "dot"
+   go run ./cmd/ineb "dot"
    。
    ```
 
@@ -125,7 +125,8 @@ Commands:
 
 A small Lisp is available for textual algorithms. It shares the sentence buffer
 with the pinyin side, so you can build text by picking hanzi and then transform
-it programmatically. See `LISP.md` for the full language reference and recipes.
+it programmatically. See `docs/LISP.md` for the full language reference and
+recipes.
 
 Evaluate a single expression inline, or open the Lisp editor with a bare `:lisp`
 (one expression per line, `.` to return):
@@ -177,15 +178,25 @@ ineb> :lisp (append-buffer! (pinyin "zhong guo"))
 `pinyin` runs the same pinyin-to-hanzi lookup as the rest of the REPL, including
 punctuation names, so Lisp programs can generate text from pinyin directly.
 
-## How it works
+## Project layout
+
+```
+cmd/ineb/            entry point and CLI argument handling
+internal/repl/       REPL loop, commands and prompt glue
+internal/pinyin/     pinyin normalization and candidate lookup
+internal/punctuation/ marks, aliases and the punctuation picker
+internal/lisp/       embedded interpreter and built-ins
+internal/term/       terminal line reader with history (Linux) and fallback
+docs/LISP.md         full Lisp reference
+```
 
 Dictionaries are embedded in Go source, so the binary has no runtime downloads
-or external dependencies. `dictionary.go` holds the five most frequent single
-hanzi for each syllable; `words.go` holds 13,000 frequent 2–4 character words.
-For multi-syllable input, all combinations of the per-syllable candidates are
-scored against the word-frequency table and the top five are shown.
-`punctuation.go` defines the marks, aliases and picker; `lisp.go` contains the
-small embedded interpreter and its string/buffer primitives.
+or external dependencies. `internal/pinyin/dictionary.go` holds the five most
+frequent single hanzi for each syllable; `internal/pinyin/words.go` holds 13,000
+frequent 2–4 character words. For multi-syllable input, all combinations of the
+per-syllable candidates are scored against the word-frequency table and the top
+five are shown. `internal/lisp/lisp.go` contains the interpreter and its
+string/buffer primitives.
 
 See `NOTICE` for data attribution. The code is MIT licensed; the embedded data
 is derived from CC BY-SA 4.0 sources.

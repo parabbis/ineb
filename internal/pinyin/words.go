@@ -1,4 +1,4 @@
-package main
+package pinyin
 
 var wordFreq = map[string]int{
 	"一一":   493,

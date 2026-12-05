@@ -1,4 +1,4 @@
-package main
+package pinyin
 
 var candidates = map[string]string{
 	"a":      "啊阿腌锕呵",

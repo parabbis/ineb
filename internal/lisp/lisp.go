@@ -1,4 +1,4 @@
-package main
+package lisp
 
 import (
 	"fmt"
@@ -535,7 +535,7 @@ func toList(name string, v Value) (List, error) {
 	return l, nil
 }
 
-func newLispEnv(buf *strings.Builder, out io.Writer) *Env {
+func NewEnv(buf *strings.Builder, out io.Writer, pinyinLookup func(string) (string, bool)) *Env {
 	env := newEnv(nil)
 	env.define("#t", Bool(true))
 	env.define("#f", Bool(false))
@@ -1126,7 +1126,7 @@ func newLispEnv(buf *strings.Builder, out io.Writer) *Env {
 		if err != nil {
 			return nil, err
 		}
-		pick, ok := topPick(s)
+		pick, ok := pinyinLookup(s)
 		if !ok {
 			return nilValue, nil
 		}
@@ -1189,7 +1189,7 @@ func typePredicate(name string, check func(Value) bool) func([]Value) (Value, er
 	}
 }
 
-func evalLispLine(env *Env, line string, out io.Writer) error {
+func EvalLine(env *Env, line string, out io.Writer) error {
 	exprs, err := parseAll(line)
 	if err != nil {
 		return err
@@ -1204,33 +1204,4 @@ func evalLispLine(env *Env, line string, out io.Writer) error {
 	}
 	fmt.Fprintln(out, result.String())
 	return nil
-}
-
-func runLisp(reader lineReader, out io.Writer, env *Env) (bool, error) {
-	fmt.Fprintln(out, "lisp> enter expressions, . to return to pinyin mode")
-	for {
-		line, err := reader.ReadLine("lisp> ")
-		if err != nil {
-			if err == errInterrupt {
-				return true, nil
-			}
-			if err == io.EOF {
-				return false, nil
-			}
-			return false, err
-		}
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if line == "." || line == ":done" {
-			return false, nil
-		}
-		if isQuit(line) {
-			return true, nil
-		}
-		if err := evalLispLine(env, line, out); err != nil {
-			fmt.Fprintf(out, "lisp error: %v\n", err)
-		}
-	}
 }
