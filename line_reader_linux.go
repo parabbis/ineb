@@ -53,16 +53,21 @@ func openTerminalLineReader(f *os.File, out io.Writer) lineReader {
 	}
 	r.oldTerm = t
 	r.raw = true
+	raw := rawTermios(t)
+	ioctl(int(f.Fd()), syscall.TCSETS, unsafe.Pointer(&raw))
+	return r
+}
+
+func rawTermios(t syscall.Termios) syscall.Termios {
 	t.Iflag &^= syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP |
 		syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
-	t.Oflag &^= syscall.OPOST
+	t.Oflag |= syscall.OPOST | syscall.ONLCR
 	t.Lflag &^= syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
 	t.Cflag &^= syscall.CSIZE | syscall.PARENB
 	t.Cflag |= syscall.CS8
 	t.Cc[syscall.VMIN] = 1
 	t.Cc[syscall.VTIME] = 0
-	ioctl(int(f.Fd()), syscall.TCSETS, unsafe.Pointer(&t))
-	return r
+	return t
 }
 
 func (r *terminalLineReader) Close() error {

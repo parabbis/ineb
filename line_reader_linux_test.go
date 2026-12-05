@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -109,6 +110,19 @@ func TestTerminalEditing(t *testing.T) {
 	}
 	if _, _, err := feedInput(r, "\x04"); err != io.EOF {
 		t.Errorf("Ctrl+D on empty = %v, want io.EOF", err)
+	}
+}
+
+func TestRawTermiosKeepsNewlineMapping(t *testing.T) {
+	raw := rawTermios(syscall.Termios{})
+	if raw.Oflag&syscall.OPOST == 0 || raw.Oflag&syscall.ONLCR == 0 {
+		t.Errorf("OPOST/ONLCR not set: Oflag = %#x", raw.Oflag)
+	}
+	if raw.Lflag&syscall.ICANON != 0 || raw.Lflag&syscall.ECHO != 0 {
+		t.Errorf("canonical mode or echo still enabled: Lflag = %#x", raw.Lflag)
+	}
+	if raw.Cc[syscall.VMIN] != 1 || raw.Cc[syscall.VTIME] != 0 {
+		t.Errorf("unexpected VMIN/VTIME: %d/%d", raw.Cc[syscall.VMIN], raw.Cc[syscall.VTIME])
 	}
 }
 
